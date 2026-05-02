@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
   <!-- SEO -->
-  <title>Currículo Online Fácil — Gerador de Currículo Grátis em PDF</title>
+  <title>Currículo Online Fácil</title>
   <meta name="description" content="Crie seu currículo profissional online e grátis em minutos. Preencha o formulário passo a passo, visualize a prévia e baixe em PDF sem precisar se cadastrar." />
   <meta name="keywords" content="currículo online, gerador de currículo, currículo grátis, currículo em PDF, como fazer currículo, modelo de currículo, currículo profissional" />
   <meta name="author" content="Currículo Online Fácil" />
@@ -149,6 +149,12 @@
 
     <!-- ── ETAPA 1 — Dados Pessoais ── -->
     <div class="wizard-step active" id="step1">
+
+      <div class="info-notice">
+        <span class="info-notice__icon">ℹ</span>
+        <span>Campos não preenchidos não aparecerão no currículo gerado. Preencha apenas o que for relevante para você.</span>
+      </div>
+
       <div class="card">
         <div class="card-tab">1.1 Identificação</div>
         <div class="card-body">
@@ -242,6 +248,16 @@
           <button type="button" class="btn-add" onclick="addExperience()">+ Adicionar Experiência</button>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-tab">2.2 Atividades Sociais</div>
+        <div class="card-body">
+          <p class="card-hint">Trabalho voluntário, projetos sociais, ações comunitárias e similares.</p>
+          <div id="socialList"></div>
+          <button type="button" class="btn-add" onclick="addSocialActivity()">+ Adicionar Atividade Social</button>
+        </div>
+      </div>
+
       <div class="wizard-actions">
         <button class="btn-back" onclick="goToStep(1)">← Voltar</button>
         <button class="btn-next" onclick="goToStep(3)">Próximo →</button>

@@ -14,8 +14,9 @@
    Contadores e variáveis compartilhadas por todo o script
    ------------------------------------------------------------ */
 
-let expCount   = 0;        // quantidade de blocos de experiência adicionados
-let eduCount   = 0;        // quantidade de blocos de formação adicionados
+let expCount    = 0;       // quantidade de blocos de experiência adicionados
+let eduCount    = 0;       // quantidade de blocos de formação adicionados
+let socialCount = 0;       // quantidade de blocos de atividade social adicionados
 let currentStep = 1;       // etapa atualmente visível no wizard (1 a 4)
 const TOTAL_STEPS = 4;     // número total de etapas do formulário
 
@@ -263,7 +264,67 @@ function toggleStudying(id, checkbox) {
 }
 
 /**
- * Remove um bloco de experiência ou formação pelo seu ID.
+ * Cria e insere um novo bloco de atividade social (voluntariado) no formulário.
+ * Cada bloco tem: função/atividade, organização, período e descrição.
+ */
+function addSocialActivity() {
+  socialCount++;
+  const id = `social_${socialCount}`;
+
+  const html = `
+    <div class="entry-block" id="${id}">
+      <div class="entry-header">
+        <span>Atividade ${socialCount}</span>
+        <button type="button" class="btn-remove" onclick="removeEntry('${id}')">✕ Remover</button>
+      </div>
+      <div class="entry-grid">
+        <div class="field">
+          <label>Atividade / Função</label>
+          <input type="text" data-social="role" placeholder="Ex: Voluntário de Apoio Escolar" />
+        </div>
+        <div class="field">
+          <label>Organização</label>
+          <input type="text" data-social="org" placeholder="Ex: Instituto Esperança" />
+        </div>
+        <div class="field">
+          <label>Início</label>
+          <input type="month" data-social="start" />
+        </div>
+        <div class="field" id="${id}_end">
+          <label>Fim</label>
+          <input type="month" data-social="end" />
+        </div>
+        <div class="field entry-full">
+          <div class="checkbox-row">
+            <input type="checkbox" id="${id}_current" data-social="current"
+                   onchange="toggleCurrentActivity('${id}', this)" />
+            <label for="${id}_current">Atividade atual</label>
+          </div>
+        </div>
+        <div class="field entry-full">
+          <label>Descrição</label>
+          <textarea data-social="desc" rows="3"
+            placeholder="Ex: Apoio a crianças em situação de vulnerabilidade social com aulas de reforço escolar."></textarea>
+        </div>
+      </div>
+    </div>`;
+
+  document.getElementById('socialList').insertAdjacentHTML('beforeend', html);
+}
+
+/**
+ * Quando o usuário marca "Atividade atual", desabilita o campo "Fim".
+ */
+function toggleCurrentActivity(id, checkbox) {
+  const endField = document.getElementById(`${id}_end`);
+  const endInput = endField.querySelector('input');
+  endInput.disabled      = checkbox.checked;
+  endInput.value         = checkbox.checked ? '' : endInput.value;
+  endField.style.opacity = checkbox.checked ? '0.4' : '1';
+}
+
+/**
+ * Remove um bloco de experiência, formação ou atividade social pelo seu ID.
  */
 function removeEntry(id) {
   document.getElementById(id).remove();
@@ -293,8 +354,9 @@ function collectData() {
     linkedin:    document.getElementById('linkedin').value.trim(),
     objective:   document.getElementById('objective').value.trim(),
     skills:      document.getElementById('skills').value.trim(),
-    experiences: gatherExperiences(), // lista de objetos de experiência
-    educations:  gatherEducation(),   // lista de objetos de formação
+    experiences:      gatherExperiences(),     // lista de objetos de experiência
+    educations:       gatherEducation(),       // lista de objetos de formação
+    socialActivities: gatherSocialActivities(), // lista de atividades sociais/voluntárias
   };
 }
 
@@ -320,6 +382,29 @@ function gatherExperiences() {
       functions: b.querySelector('[data-exp="functions"]').value.trim(),
     };
   }).filter(e => e.title || e.company); // descarta blocos completamente vazios
+}
+
+/**
+ * Percorre todos os blocos de atividade social no DOM e extrai os valores,
+ * formatando o período da mesma forma que as experiências profissionais.
+ */
+function gatherSocialActivities() {
+  return Array.from(document.querySelectorAll('#socialList .entry-block')).map(b => {
+    const start   = b.querySelector('[data-social="start"]').value;
+    const end     = b.querySelector('[data-social="end"]').value;
+    const current = b.querySelector('[data-social="current"]').checked;
+
+    const startFmt = formatMonth(start);
+    const endFmt   = current ? 'Presente' : formatMonth(end);
+    const period   = [startFmt, endFmt].filter(Boolean).join(' – ');
+
+    return {
+      role:   b.querySelector('[data-social="role"]').value.trim(),
+      org:    b.querySelector('[data-social="org"]').value.trim(),
+      period,
+      desc:   b.querySelector('[data-social="desc"]').value.trim(),
+    };
+  }).filter(e => e.role || e.org);
 }
 
 /**
@@ -417,6 +502,18 @@ function showPreview() {
     html += `</table>`;
   }
 
+  if (d.socialActivities.length) {
+    html += `<div class="pv-section">Atividades Sociais</div><table class="pv-table">`;
+    d.socialActivities.forEach((act, i) => {
+      html += row('Atividade', act.role, true)
+            + row('Organização', act.org)
+            + row('Período', act.period)
+            + row('Descrição', act.desc);
+      if (i < d.socialActivities.length - 1) html += `<tr class="pv-entry-gap"><td colspan="2"></td></tr>`;
+    });
+    html += `</table>`;
+  }
+
   if (d.skills) {
     // Separa as habilidades por vírgula e junta com "•"
     const list = d.skills.split(',').map(s => s.trim()).filter(Boolean).join('   •   ');
@@ -500,14 +597,15 @@ function _generatePDF() {
   const FONT = setupDocFont(doc); // 'Roboto' se disponível, senão 'helvetica'
 
   /* Medidas da página (em mm) */
-  const PW      = 210;             // largura total da página A4
-  const ML      = 18;              // margem esquerda e direita
-  const CW      = PW - ML * 2;    // largura útil do conteúdo (174 mm)
+  const PW      = 210;              // largura total da página A4
+  const ML      = 16;              // margem esquerda e direita
+  const MT      = 10;              // margem superior (menor para aproveitar mais a folha)
+  const CW      = PW - ML * 2;    // largura útil do conteúdo
   const LABEL_W = 28;              // largura da coluna de rótulos (Cargo, Empresa etc.)
   const SEP_X   = ML + LABEL_W + 3; // posição X da linha separadora entre rótulo e valor
   const VAL_W   = CW - LABEL_W - 5; // largura disponível para o texto do valor
 
-  let y = ML; // cursor vertical — começa na margem superior
+  let y = MT; // cursor vertical — começa na margem superior reduzida
 
   /* Paleta de cores usada no PDF (RGB) */
   const C_TEAL  = [13, 118, 110];  // verde-azulado para títulos e destaques
@@ -534,10 +632,10 @@ function _generatePDF() {
   }
 
   /* ── Nome do candidato ──────────────────────────────────── */
-  setF('bold', 28);
+  setF('bold', 26);
   doc.setTextColor(...C_DARK);
-  doc.text(d.name, ML, y + 11);
-  y += 18;
+  doc.text(d.name, ML, y + 9);
+  y += 14;
 
   /* ── Dados pessoais ─────────────────────────────────────────
      Linha 1: Nacionalidade | Idade | Estado Civil (separados por " | ")
@@ -679,6 +777,19 @@ function _generatePDF() {
       drawRow('Período', exp.period);
       drawRow('Funções', exp.functions);
       if (i < d.experiences.length - 1) y += 6;
+    });
+    y += 8;
+  }
+
+  /* ── Seção: Atividades Sociais ──────────────────────────── */
+  if (d.socialActivities.length) {
+    drawSectionTitle('Atividades Sociais');
+    d.socialActivities.forEach((act, i) => {
+      drawRow('Atividade', act.role, true);
+      drawRow('Organização', act.org);
+      drawRow('Período', act.period);
+      drawRow('Descrição', act.desc);
+      if (i < d.socialActivities.length - 1) y += 6;
     });
     y += 8;
   }
